@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wishlist – StyleHub</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-inner">
+        <a href="../index.html" class="nav-logo">Style<span>Hub</span></a>
+        <div class="nav-actions" style="margin-left:auto;gap:16px">
+            <a href="wishlist.html" class="nav-btn" title="Wishlist" style="color:var(--accent)">
+                ♥ <span class="wish-badge"></span>
+            </a>
+            <a href="cart.html" class="nav-btn" title="Cart">
+                🛒 <span class="cart-badge"></span>
+            </a>
+            <div id="authSection"></div>
+        </div>
+    </div>
+</nav>
+
+<div class="wishlist-page">
+    <h1 class="page-title">My Wishlist</h1>
+    <div id="wishlistContent">
+        <div class="loading-spinner"><div class="spinner"></div></div>
+    </div>
+</div>
+
+<footer>
+    <div class="footer-bottom" style="max-width:1400px;margin:0 auto;padding:20px 24px;border-top:none">
+        <span>© 2025 StyleHub</span>
+        <a href="../index.html" style="color:rgba(255,255,255,0.6)">← Continue Shopping</a>
+    </div>
+</footer>
+
+<script src="../js/api.js"></script>
+<script>
+    window.addEventListener('DOMContentLoaded', async () => {
+        renderAuthSection();
+        updateCartBadge();
+        updateWishlistBadge();
+
+        if (!getToken()) {
+            renderLoginPrompt();
+            return;
+        }
+        await loadWishlist();
+    });
+
+    function renderAuthSection() {
+        const user = getUser();
+        const el = document.getElementById('authSection');
+        if (user) {
+            el.innerHTML = `<span class="nav-user-name">Hi, ${user.name.split(' ')[0]}</span>
+                            <button class="nav-logout-btn" onclick="logout()">Logout</button>`;
+        } else {
+            el.innerHTML = `<a href="login.html" class="nav-auth-btn nav-login-btn">Login</a>`;
+        }
+    }
+
+    function logout() { clearAuth(); window.location.href = '../index.html'; }
+
+    function renderLoginPrompt() {
+        document.getElementById('wishlistContent').innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">🔒</div>
+                <h3>Please Login</h3>
+                <p>You need to be logged in to view your wishlist.</p>
+                <a href="login.html" class="btn-primary">Login Now</a>
+            </div>`;
+    }
+
+    async function loadWishlist() {
+        const { ok, data } = await apiGetWishlist();
+        if (!ok) {
+            document.getElementById('wishlistContent').innerHTML = `
+                <div class="empty-state"><div class="empty-icon">⚠️</div><h3>Error</h3><p>${data.error}</p></div>`;
+            return;
+        }
+        renderWishlist(data);
+    }
+
+    function renderWishlist(data) {
+        const { wishlist, count } = data;
+        const container = document.getElementById('wishlistContent');
+
+        if (count === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">♡</div>
+                    <h3>Your wishlist is empty</h3>
+                    <p>Save items you love and come back to them later.</p>
+                    <a href="../index.html" class="btn-primary">Discover Products</a>
+                </div>`;
+            return;
+        }
+
+        container.innerHTML = `
+            <p style="margin-bottom:24px;color:var(--text-muted);font-size:0.9rem">${count} item${count > 1 ? 's' : ''} saved</p>
+            <div class="wishlist-grid">
+                ${wishlist.map(item => renderWishCard(item)).join('')}
+            </div>`;
+    }
+
+    function renderWishCard(item) {
+        const discount = item.original_price ? Math.round((1 - item.price / item.original_price) * 100) : 0;
+        const sizes = item.sizes || [];
+        const defaultSize = sizes[Math.floor(sizes.length / 2)] || sizes[0] || 'M';
+
+        return `
+        <div class="product-card" id="wish-item-${item.id}">
+            <div class="product-img-wrap">
+                <img src="${item.image_url}" alt="${item.name}" loading="lazy"
+                     onerror="this.src='https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600'">
+                <button class="product-wish-btn active" onclick="removeFromWishlist(${item.id})" title="Remove from wishlist">♥</button>
+            </div>
+            <div class="product-info">
+                <div class="product-brand">${item.brand || ''}</div>
+                <div class="product-name">${item.name}</div>
+                <div class="product-rating">
+                    <span class="stars">★★★★${item.rating >= 4.5 ? '★' : '☆'}</span>
+                    <span style="font-size:0.75rem;color:var(--text-muted)">${item.rating}</span>
+                </div>
+                <div class="product-price">
+                    <span class="price-current">₹${item.price.toLocaleString('en-IN')}</span>
+                    ${item.original_price ? `<span class="price-original">₹${item.original_price.toLocaleString('en-IN')}</span>` : ''}
+                    ${discount > 0 ? `<span class="price-discount">${discount}% OFF</span>` : ''}
+                </div>
+                <div style="display:flex;gap:8px;margin-bottom:12px">
+                    <button class="add-cart-btn" style="flex:1" onclick="moveToCart(${item.id}, '${defaultSize}')">
+                        Move to Cart
+                    </button>
+                    <button onclick="removeFromWishlist(${item.id})"
+                        style="padding:11px 14px;border:1.5px solid var(--gray-200);border-radius:8px;cursor:pointer;font-size:0.85rem;background:white;transition:all 0.2s;color:var(--text-muted)"
+                        onmouseover="this.style.borderColor='var(--error)';this.style.color='var(--error)'"
+                        onmouseout="this.style.borderColor='var(--gray-200)';this.style.color='var(--text-muted)'">
+                        ✕
+                    </button>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    async function removeFromWishlist(itemId) {
+        const el = document.getElementById(`wish-item-${itemId}`);
+        if (el) { el.style.opacity = '0.5'; el.style.transform = 'scale(0.95)'; el.style.transition = 'all 0.3s'; }
+
+        const { ok, data } = await apiRemoveFromWishlist(itemId);
+        if (ok) {
+            showToast('Removed from wishlist', 'info');
+            await loadWishlist();
+            updateWishlistBadge();
+        } else {
+            showToast(data.error || 'Error', 'error');
+            if (el) { el.style.opacity = ''; el.style.transform = ''; }
+        }
+    }
+
+    async function moveToCart(itemId, size) {
+        const { ok, data } = await apiMoveToCart(itemId, size);
+        if (ok) {
+            showToast(data.message || 'Moved to cart!', 'success');
+            await loadWishlist();
+            updateCartBadge();
+            updateWishlistBadge();
+        } else {
+            showToast(data.error || 'Error', 'error');
+        }
+    }
+</script>
+</body>
+</html>

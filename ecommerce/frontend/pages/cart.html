@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart – StyleHub</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="nav-inner">
+        <a href="../index.html" class="nav-logo">Style<span>Hub</span></a>
+        <div class="nav-actions" style="margin-left:auto;gap:16px">
+            <a href="wishlist.html" class="nav-btn" title="Wishlist">
+                ♡ <span class="wish-badge"></span>
+            </a>
+            <a href="cart.html" class="nav-btn" title="Cart" style="color:var(--accent)">
+                🛒 <span class="cart-badge"></span>
+            </a>
+            <div id="authSection"></div>
+        </div>
+    </div>
+</nav>
+
+<div class="cart-page">
+    <h1 class="page-title">Shopping Cart</h1>
+    <div id="cartContent">
+        <div class="loading-spinner"><div class="spinner"></div></div>
+    </div>
+</div>
+
+<footer>
+    <div class="footer-bottom" style="max-width:1200px;margin:0 auto;padding:20px 24px;border-top:none">
+        <span>© 2025 StyleHub</span>
+        <a href="../index.html" style="color:rgba(255,255,255,0.6)">← Continue Shopping</a>
+    </div>
+</footer>
+
+<script src="../js/api.js"></script>
+<script>
+    window.addEventListener('DOMContentLoaded', async () => {
+        renderAuthSection();
+        updateCartBadge();
+        updateWishlistBadge();
+
+        if (!getToken()) {
+            renderLoginPrompt();
+            return;
+        }
+        await loadCart();
+    });
+
+    function renderAuthSection() {
+        const user = getUser();
+        const el = document.getElementById('authSection');
+        if (user) {
+            el.innerHTML = `<span class="nav-user-name">Hi, ${user.name.split(' ')[0]}</span>
+                            <button class="nav-logout-btn" onclick="logout()">Logout</button>`;
+        } else {
+            el.innerHTML = `<a href="login.html" class="nav-auth-btn nav-login-btn">Login</a>`;
+        }
+    }
+
+    function logout() {
+        clearAuth();
+        window.location.href = '../index.html';
+    }
+
+    function renderLoginPrompt() {
+        document.getElementById('cartContent').innerHTML = `
+            <div class="empty-state">
+                <div class="empty-icon">🔒</div>
+                <h3>Please Login</h3>
+                <p>You need to be logged in to view your cart.</p>
+                <a href="login.html?redirect=cart.html" class="btn-primary">Login Now</a>
+            </div>`;
+    }
+
+    async function loadCart() {
+        const { ok, data } = await apiGetCart();
+        if (!ok) {
+            document.getElementById('cartContent').innerHTML = `
+                <div class="empty-state"><div class="empty-icon">⚠️</div><h3>Error</h3><p>${data.error}</p></div>`;
+            return;
+        }
+        renderCart(data);
+    }
+
+    function renderCart(data) {
+        const { cart, total, count } = data;
+        const container = document.getElementById('cartContent');
+
+        if (count === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">🛒</div>
+                    <h3>Your cart is empty</h3>
+                    <p>Looks like you haven't added anything yet.</p>
+                    <a href="../index.html" class="btn-primary">Start Shopping</a>
+                </div>`;
+            return;
+        }
+
+        const shipping = total > 999 ? 0 : 99;
+        const grandTotal = total + shipping;
+
+        container.innerHTML = `
+            <div class="cart-layout">
+                <div class="cart-items" id="cartItems">
+                    ${cart.map(item => renderCartItem(item)).join('')}
+                </div>
+                <div class="cart-summary">
+                    <h3>Order Summary</h3>
+                    <div class="summary-row"><span>Subtotal (${count} items)</span><span>₹${total.toLocaleString('en-IN')}</span></div>
+                    <div class="summary-row"><span>Delivery</span><span style="color:var(--success)">${shipping === 0 ? 'FREE' : '₹' + shipping}</span></div>
+                    ${shipping > 0 ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">Add ₹${(999-total).toFixed(0)} more for free delivery</div>` : ''}
+                    <div class="summary-row total"><span>Total Amount</span><span>₹${grandTotal.toLocaleString('en-IN')}</span></div>
+                    <button class="checkout-btn" onclick="handleCheckout()">Proceed to Checkout →</button>
+                    <a href="../index.html" style="display:block;text-align:center;margin-top:14px;font-size:0.85rem;color:var(--text-muted)">← Continue Shopping</a>
+                </div>
+            </div>`;
+    }
+
+    function renderCartItem(item) {
+        return `
+        <div class="cart-item" id="cart-item-${item.id}">
+            <img src="${item.image_url}" alt="${item.name}" class="cart-item-img"
+                 onerror="this.src='https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600'">
+            <div class="cart-item-info">
+                <div class="cart-item-brand">${item.brand || ''}</div>
+                <div class="cart-item-name">${item.name}</div>
+                <div class="cart-item-size">Size: ${item.size}</div>
+                <div class="cart-item-price">₹${(item.price * item.quantity).toLocaleString('en-IN')}</div>
+                <div class="quantity-controls">
+                    <button class="qty-btn" onclick="updateQty(${item.id}, ${item.quantity - 1})">−</button>
+                    <span class="qty-value">${item.quantity}</span>
+                    <button class="qty-btn" onclick="updateQty(${item.id}, ${item.quantity + 1})">+</button>
+                </div>
+            </div>
+            <div class="cart-item-actions">
+                <button class="remove-btn" onclick="removeItem(${item.id})">✕ Remove</button>
+                <button class="save-later-btn" onclick="saveForLater(${item.id})">Save for Later</button>
+            </div>
+        </div>`;
+    }
+
+    async function updateQty(itemId, newQty) {
+        if (newQty < 1) {
+            removeItem(itemId);
+            return;
+        }
+        const { ok, data } = await apiUpdateCart(itemId, newQty);
+        if (ok) {
+            await loadCart();
+            updateCartBadge();
+        } else {
+            showToast(data.error || 'Error updating quantity', 'error');
+        }
+    }
+
+    async function removeItem(itemId) {
+        const el = document.getElementById(`cart-item-${itemId}`);
+        if (el) {
+            el.style.opacity = '0.5';
+            el.style.transform = 'translateX(20px)';
+            el.style.transition = 'all 0.3s ease';
+        }
+        const { ok, data } = await apiRemoveFromCart(itemId);
+        if (ok) {
+            showToast('Item removed', 'info');
+            await loadCart();
+            updateCartBadge();
+        } else {
+            showToast(data.error || 'Error removing item', 'error');
+            if (el) { el.style.opacity = ''; el.style.transform = ''; }
+        }
+    }
+
+    async function saveForLater(itemId) {
+        const { ok, data } = await apiSaveForLater(itemId);
+        if (ok) {
+            showToast(data.message || 'Saved for later!', 'success');
+            await loadCart();
+            updateCartBadge();
+            updateWishlistBadge();
+        } else {
+            showToast(data.error || 'Error', 'error');
+        }
+    }
+
+    function handleCheckout() {
+        showToast('Checkout coming soon! 🎉', 'info');
+    }
+</script>
+</body>
+</html>
