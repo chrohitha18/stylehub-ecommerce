@@ -1,6 +1,6 @@
 @echo off
 echo Starting StyleHub Backend on port 5000...
-start cmd /k "cd ecommerce\backend && python app.py"
+start cmd /k "cd /d %~dp0 && call .venv\Scripts\activate.bat && cd ecommerce\backend && python app.py"
 
 echo Starting StyleHub Frontend on port 3000...
 start cmd /k "cd ecommerce\frontend && python -m http.server 3000"

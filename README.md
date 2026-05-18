@@ -43,33 +43,27 @@ ecommerce/
 ### Step 1 – Install Required Software
 
 1. **Python 3.9+** → https://python.org/downloads
-2. **MySQL** → https://dev.mysql.com/downloads/mysql/ (Community Server)
-3. **VS Code** → https://code.visualstudio.com
-4. **Node.js** → NOT required (we use Python)
+2. **VS Code** → https://code.visualstudio.com
 
 **VS Code Extensions to install:**
 - Python (Microsoft)
-- MySQL (by cweijan) — optional, for viewing DB
+- SQLite (optional, for viewing DB)
 
 ---
 
-### Step 2 – Set Up MySQL Database
+### Step 2 – Set Up SQLite Database
 
-1. Open MySQL command line or MySQL Workbench
-2. Run the schema file:
+Just run the included Python migration script or start the website directly:
 
-```sql
--- In MySQL shell:
-source /path/to/ecommerce/backend/schema.sql;
--- OR copy-paste the contents of schema.sql into MySQL Workbench and run
-```
-
-Or use MySQL CLI:
 ```bash
-mysql -u root -p < backend/schema.sql
+# In VS Code terminal, go to the backend folder:
+cd ecommerce/backend
+
+# Run the migration script to generate the SQLite database:
+python migrate_to_sqlite.py
 ```
 
-This creates the `stylehub` database with all tables and 38+ sample products.
+This creates the `stylehub.db` file with all tables and 38+ sample products.
 
 ---
 
@@ -83,12 +77,8 @@ cd ecommerce/backend
 cp .env.example .env
 ```
 
-Open `.env` and fill in your MySQL password:
+Open `.env` and fill in any required variables. For SQLite, no database credentials are required!
 ```env
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=YOUR_MYSQL_PASSWORD_HERE
-DB_NAME=stylehub
 JWT_SECRET_KEY=stylehub-super-secret-key-2025
 ```
 
@@ -98,13 +88,13 @@ JWT_SECRET_KEY=stylehub-super-secret-key-2025
 
 ```bash
 # In the backend folder, create a virtual environment:
-python -m venv venv
+python -m venv .venv
 
 # Activate it:
 # On Windows:
-venv\Scripts\activate
+.venv\Scripts\activate
 # On Mac/Linux:
-source venv/bin/activate
+source .venv/bin/activate
 
 # Install packages:
 pip install -r requirements.txt
@@ -130,12 +120,13 @@ Test it: Open http://localhost:5000 in your browser — you should see `{"messag
 
 ### Step 6 – Open the Frontend
 
-**Easiest way:** Install the **Live Server** extension in VS Code, then:
+**Easiest way:** Just run the included `start_website.bat` file from the main folder, which starts both backend and frontend automatically.
+
+**Alternative:**
+Install the **Live Server** extension in VS Code, then:
 1. Right-click `frontend/index.html`
 2. Click "Open with Live Server"
 3. Browser opens at `http://127.0.0.1:5500/frontend/index.html`
-
-**Alternative:** Just open `frontend/index.html` directly in your browser (double-click the file).
 
 > ⚠️ The backend must be running on port 5000 for the frontend to work.
 
@@ -165,11 +156,11 @@ Test it: Open http://localhost:5000 in your browser — you should see `{"messag
 
 ## 🌐 Deployment Guide
 
-### Frontend → Netlify (Free)
+### Frontend → Vercel or Netlify (Free)
 
-1. Go to https://netlify.com and sign up
-2. Drag and drop the `frontend/` folder onto the Netlify dashboard
-3. Done! You get a URL like `https://stylehub-abc123.netlify.app`
+1. Go to https://vercel.com or https://netlify.com and sign up
+2. Drag and drop the `frontend/` folder or link your GitHub repo
+3. Done! You get a live URL.
 
 **Important:** Update `API_BASE` in `frontend/js/api.js`:
 ```javascript
@@ -184,26 +175,10 @@ const API_BASE = 'https://your-backend-url.onrender.com/api';
 2. Go to https://render.com and sign up
 3. New → Web Service → Connect GitHub repo
 4. Settings:
-   - **Root Directory:** `backend`
+   - **Root Directory:** `ecommerce/backend`
    - **Build Command:** `pip install -r requirements.txt`
-   - **Start Command:** `python app.py`
-5. Add Environment Variables (same as your `.env`)
-6. Deploy!
-
----
-
-### MySQL Database → PlanetScale or Clever Cloud
-
-**Option A: PlanetScale (Free tier)**
-1. Go to https://planetscale.com
-2. Create a database named `stylehub`
-3. Run the schema.sql (without the `CREATE DATABASE` line)
-4. Get connection string and update your Render env vars
-
-**Option B: Clever Cloud (Free MySQL)**
-1. Go to https://clever-cloud.com
-2. Create a MySQL addon
-3. Get credentials and update env vars
+   - **Start Command:** `python app.py` (or `gunicorn app:app`)
+5. Deploy! SQLite runs natively.
 
 ---
 
@@ -213,10 +188,8 @@ const API_BASE = 'https://your-backend-url.onrender.com/api';
 - Make sure Flask backend is running
 - Check that `flask-cors` is installed
 
-**"Can't connect to MySQL":**
-- Make sure MySQL service is running
-- Check username/password in `.env`
-- Try: `mysql -u root -p` to test connection
+**"Database Error":**
+- Ensure `migrate_to_sqlite.py` ran correctly.
 
 **"ModuleNotFoundError":**
 - Make sure venv is activated
@@ -225,10 +198,10 @@ const API_BASE = 'https://your-backend-url.onrender.com/api';
 **Products not loading:**
 - Open browser DevTools → Network tab
 - Check if `/api/products` returns data
-- Make sure `schema.sql` was run successfully
+- Make sure SQLite database is initialized
 
 **Login not working:**
-- Check MySQL has the `users` table
+- Check database has the `users` table
 - Verify `.env` DB credentials are correct
 
 ---
