@@ -1,17 +1,10 @@
 -- =============================================
 -- STYLEHUB E-COMMERCE DATABASE SCHEMA
--- SQLite-Compatible Version (Fixed & Complete)
+-- MySQL Version
 -- =============================================
 
--- NOTE: This schema targets SQLite.
--- MySQL-specific syntax removed:
---   • CREATE DATABASE / USE  → not needed in SQLite
---   • AUTO_INCREMENT          → AUTOINCREMENT (or omit. INTEGER PRIMARY KEY is auto)
---   • ENUM(...)               → TEXT + CHECK constraint
---   • ON UPDATE CURRENT_TIMESTAMP → not supported. handle in app layer
---   • JSON columns            → stored as TEXT in SQLite
-
-PRAGMA foreign_keys = ON;
+CREATE DATABASE IF NOT EXISTS stylehub;
+USE stylehub;
 
 -- =============================================
 -- TABLE DEFINITIONS
@@ -19,20 +12,19 @@ PRAGMA foreign_keys = ON;
 
 -- USERS TABLE
 CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     phone VARCHAR(20),
     avatar_url VARCHAR(500),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    -- Note: updated_at must be maintained by the application; SQLite has no ON UPDATE trigger
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
 -- ADDRESSES TABLE
 CREATE TABLE IF NOT EXISTS addresses (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     label VARCHAR(50) DEFAULT 'Home',
     full_name VARCHAR(100) NOT NULL,
@@ -50,41 +42,41 @@ CREATE TABLE IF NOT EXISTS addresses (
 
 -- CATEGORIES TABLE
 CREATE TABLE IF NOT EXISTS categories (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     slug VARCHAR(100) UNIQUE NOT NULL,
-    parent_category TEXT NOT NULL CHECK(parent_category IN ('men','women','kids')),
+    parent_category ENUM('men','women','kids') NOT NULL,
     display_order INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- PRODUCTS TABLE
 CREATE TABLE IF NOT EXISTS products (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(200) NOT NULL,
     description TEXT,
     price DECIMAL(10,2) NOT NULL,
     original_price DECIMAL(10,2),
-    category TEXT NOT NULL CHECK(category IN ('men','women','kids')),
+    category ENUM('men','women','kids') NOT NULL,
     subcategory VARCHAR(100),
     image_url VARCHAR(500),
-    gallery_images TEXT,          -- JSON array stored as TEXT
-    sizes TEXT,                   -- JSON array stored as TEXT
-    colors TEXT,                  -- JSON array stored as TEXT
+    gallery_images JSON,
+    sizes JSON,
+    colors JSON,
     rating DECIMAL(3,1) DEFAULT 4.0,
     reviews_count INT DEFAULT 0,
     brand VARCHAR(100),
     sku VARCHAR(100) UNIQUE,
     in_stock BOOLEAN DEFAULT 1,
     stock_quantity INT DEFAULT 50,
-    tags TEXT,                    -- JSON array stored as TEXT
+    tags JSON,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
 -- CART TABLE
 CREATE TABLE IF NOT EXISTS cart (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     product_id INT NOT NULL,
     quantity INT NOT NULL DEFAULT 1,
@@ -93,48 +85,44 @@ CREATE TABLE IF NOT EXISTS cart (
     added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-    UNIQUE(user_id, product_id, size, color)
+    UNIQUE KEY uq_cart_item (user_id, product_id, size, color)
 );
 
 -- WISHLIST TABLE
 CREATE TABLE IF NOT EXISTS wishlist (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     product_id INT NOT NULL,
     added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
-    UNIQUE(user_id, product_id)
+    UNIQUE KEY uq_wishlist_item (user_id, product_id)
 );
 
 -- ORDERS TABLE
 CREATE TABLE IF NOT EXISTS orders (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     address_id INT,
     order_number VARCHAR(50) UNIQUE NOT NULL,
-    status TEXT DEFAULT 'pending'
-        CHECK(status IN ('pending','confirmed','processing','shipped',
-                         'out_for_delivery','delivered','cancelled','returned')),
+    status ENUM('pending','confirmed','processing','shipped','out_for_delivery','delivered','cancelled','returned') DEFAULT 'pending',
     subtotal DECIMAL(10,2) NOT NULL,
     discount DECIMAL(10,2) DEFAULT 0.00,
     shipping_charge DECIMAL(10,2) DEFAULT 0.00,
     total DECIMAL(10,2) NOT NULL,
     coupon_code VARCHAR(50),
-    payment_method TEXT DEFAULT 'cod'
-        CHECK(payment_method IN ('cod','upi','card','netbanking','wallet')),
-    payment_status TEXT DEFAULT 'pending'
-        CHECK(payment_status IN ('pending','paid','failed','refunded')),
+    payment_method ENUM('cod','upi','card','netbanking','wallet') DEFAULT 'cod',
+    payment_status ENUM('pending','paid','failed','refunded') DEFAULT 'pending',
     notes TEXT,
     ordered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (address_id) REFERENCES addresses(id) ON DELETE SET NULL
 );
 
 -- ORDER ITEMS TABLE
 CREATE TABLE IF NOT EXISTS order_items (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     order_id INT NOT NULL,
     product_id INT NOT NULL,
     product_name VARCHAR(200) NOT NULL,
@@ -151,29 +139,29 @@ CREATE TABLE IF NOT EXISTS order_items (
 
 -- REVIEWS TABLE
 CREATE TABLE IF NOT EXISTS reviews (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     product_id INT NOT NULL,
     user_id INT NOT NULL,
     order_item_id INT,
     rating TINYINT NOT NULL CHECK(rating BETWEEN 1 AND 5),
     title VARCHAR(200),
     body TEXT,
-    images TEXT,                  -- JSON array stored as TEXT
+    images JSON,
     is_verified_purchase BOOLEAN DEFAULT 0,
     helpful_count INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (order_item_id) REFERENCES order_items(id) ON DELETE SET NULL,
-    UNIQUE(product_id, user_id)   -- one review per user per product
+    UNIQUE KEY uq_review (product_id, user_id)
 );
 
 -- COUPONS TABLE
 CREATE TABLE IF NOT EXISTS coupons (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(50) UNIQUE NOT NULL,
     description VARCHAR(255),
-    discount_type TEXT NOT NULL CHECK(discount_type IN ('flat','percent')),
+    discount_type ENUM('flat','percent') NOT NULL,
     discount_value DECIMAL(10,2) NOT NULL,
     min_order_value DECIMAL(10,2) DEFAULT 0.00,
     max_discount DECIMAL(10,2),
@@ -187,12 +175,12 @@ CREATE TABLE IF NOT EXISTS coupons (
 
 -- BANNERS TABLE
 CREATE TABLE IF NOT EXISTS banners (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    id INT AUTO_INCREMENT PRIMARY KEY,
     title VARCHAR(200),
     subtitle VARCHAR(300),
     image_url VARCHAR(500) NOT NULL,
     link_url VARCHAR(500),
-    position TEXT DEFAULT 'hero' CHECK(position IN ('hero','sidebar','promo')),
+    position ENUM('hero','sidebar','promo') DEFAULT 'hero',
     display_order INT DEFAULT 0,
     is_active BOOLEAN DEFAULT 1,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -201,7 +189,6 @@ CREATE TABLE IF NOT EXISTS banners (
 
 -- =============================================
 -- SAMPLE PRODUCT DATA
--- FIXED: Duplicate image URLs corrected
 -- =============================================
 
 INSERT INTO products (name, description, price, original_price, category, subcategory, image_url, sizes, rating, reviews_count, brand, sku) VALUES
@@ -215,7 +202,7 @@ INSERT INTO products (name, description, price, original_price, category, subcat
 ('Silk Camisole Dress','Luxurious satin-finish camisole top.',899,1499,'women','dresses','https://images.garmentory.com/images/4097339/original/Silk-Cami-Dress-20200826213220.jpg?1598477543','["XS","S","M","L","XL"]',4.1,203,'H&M','SH-0006'),
 ('Wide Leg Trousers - Beige','Elegant wide leg trousers in neutral beige.',1499,2699,'women','bottoms','https://www.daisy-grace.com/cdn/shop/files/KIC_156-3024-0838-180_model3_1_700x.jpg?v=1721046526','["XS","S","M","L","XL","XXL"]',4.5,167,'Mango','SH-0007'),
 ('Puff Sleeve Top','Romantic puff sleeve Top in crisp white.',1199,1999,'women','tops','https://n.nordstrommedia.com/it/a56fec8e-9225-4ae2-a6de-e26e06f8688c.jpeg?h=365&w=240&dpr=2','["XS","S","M","L","XL"]',4.3,88,'Zara','SH-0008'),
-('Jumpsuit -  Yellow','Minimalist slip dress in sage green.',1399,2299,'women','dresses','https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600','["XS","S","M","L","XL","XXL"]',4.4,156,'ASOS','SH-0009'),
+('Jumpsuit - Yellow','Minimalist slip dress in sage green.',1399,2299,'women','dresses','https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600','["XS","S","M","L","XL","XXL"]',4.4,156,'ASOS','SH-0009'),
 ('Cropped Denim Jacket','Classic cropped denim jacket with distressed details.',1899,2999,'women','jackets','https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=600','["XS","S","M","L","XL"]',4.6,321,'Levis','SH-0010'),
 
 -- WOMEN'S FOOTWEAR
@@ -247,7 +234,7 @@ INSERT INTO products (name, description, price, original_price, category, subcat
 ('Straight Fit Denim Jeans','Authentic straight cut denim.',1899,2999,'men','bottoms','https://images.unsplash.com/photo-1542272604-787c3835535d?w=600','["28","30","32","34","36","38","40"]',4.5,678,'Levis','SH-0030'),
 ('Graphic Tee - Abstract Print','Cool oversized graphic tee with abstract art print.',799,1299,'men','tshirts','https://images.unsplash.com/photo-1503341504253-dff4815485f1?w=600','["XS","S","M","L","XL","XXL"]',4.1,234,'H&M','SH-0031'),
 ('Formal Blazer - Charcoal','Sharp charcoal blazer for formal occasions.',4499,6999,'men','jackets','https://images.unsplash.com/photo-1507679799987-c73779587ccf?w=600','["36","38","40","42","44","46"]',4.7,123,'Raymond','SH-0032'),
-('Linen Shorts ','Relaxed linen shorts for warm days.',899,1499,'men','bottoms','https://assets.timberland.eu/images/t_img/f_auto,h_650,w_650,e_sharpen:60/dpr_2.0/v1736785281/TB0A2FD5EOL-HERO/Cotton-Linen-Shorts-for-Men-in-Light-Green.png','["S","M","L","XL","XXL"]',4.2,98,'Mango','SH-0033'),
+('Linen Shorts','Relaxed linen shorts for warm days.',899,1499,'men','bottoms','https://assets.timberland.eu/images/t_img/f_auto,h_650,w_650,e_sharpen:60/dpr_2.0/v1736785281/TB0A2FD5EOL-HERO/Cotton-Linen-Shorts-for-Men-in-Light-Green.png','["S","M","L","XL","XXL"]',4.2,98,'Mango','SH-0033'),
 ('Zip-Up Hoodie - Grey','Classic zip-up hoodie in marl grey.',1599,2499,'men','tops','https://m.media-amazon.com/images/I/81FJanxBoUL._AC_UF894,1000_QL80_.jpg','["XS","S","M","L","XL","XXL"]',4.4,367,'Nike','SH-0034'),
 
 -- MEN'S FOOTWEAR
@@ -266,7 +253,7 @@ INSERT INTO products (name, description, price, original_price, category, subcat
 ('Trail Running Shoes - Grey/Orange','Rugged trail running shoes with aggressive grip sole.',4999,6999,'men','footwear','https://tse3.mm.bing.net/th/id/OIP.PpwXMiQNkaHcFl5N5BKwFAHaHa?pid=Api&P=0&h=180','["6","7","8","9","10","11","12"]',4.7,423,'Salomon','SH-0043'),
 
 -- MEN'S BAGS NEW
-('Slim Laptop Briefcase - Black','Sleek slim briefcase for 15" laptop.',3499,5499,'men','bags','https://m.media-amazon.com/images/I/71zAwu0d8UL._AC_SL1500_.jpg','["One Size"]',4.5,167,'Samsonite','SH-0044'),
+('Slim Laptop Briefcase - Black','Sleek slim briefcase for 15 inch laptop.',3499,5499,'men','bags','https://m.media-amazon.com/images/I/71zAwu0d8UL._AC_SL1500_.jpg','["One Size"]',4.5,167,'Samsonite','SH-0044'),
 ('Gym Duffle Bag - Navy','Spacious duffle bag with separate shoe compartment.',2199,3299,'men','bags','https://tse1.mm.bing.net/th/id/OIP.wVMfZv9ZAi4WskHYmcTgAAHaHa?pid=Api&P=0&h=180','["One Size"]',4.3,289,'Nike','SH-0045'),
 
 -- KIDS' CLOTHING
@@ -283,7 +270,7 @@ INSERT INTO products (name, description, price, original_price, category, subcat
 ('Canvas School Shoes','Smart lace-up canvas shoes.',799,1299,'kids','footwear','https://images.unsplash.com/photo-1560769629-975ec94e6a86?w=600','["5UK","6UK","7UK","8UK","9UK","10UK","11UK"]',4.3,178,'Bata','SH-0054'),
 
 -- KIDS' WEAR NEW
-('Dinosaur Print  Set','Super soft cotton pyjama set with all-over dinosaur print.',799,1299,'kids','nightwear','https://www.bigw.com.au/medias/sys_master/images/images/hc1/h55/98631967932446.jpg','["2-3Y","3-4Y","4-5Y","5-6Y","6-7Y","7-8Y"]',4.8,312,'Mothercare','SH-0055'),
+('Dinosaur Print Set','Super soft cotton pyjama set with all-over dinosaur print.',799,1299,'kids','nightwear','https://www.bigw.com.au/medias/sys_master/images/images/hc1/h55/98631967932446.jpg','["2-3Y","3-4Y","4-5Y","5-6Y","6-7Y","7-8Y"]',4.8,312,'Mothercare','SH-0055'),
 ('Girls Tutu Party Dress - Purple','Gorgeous tutu party dress with sparkling bodice and layered tulle skirt.',1499,2499,'kids','dresses','https://i5.walmartimages.com/seo/Arshiner-Girls-Fall-Dress-Toddler-Tutu-Velvet-Tulle-Winter-Long-Sleeve-Formal-Dresses-Navy-size-5_2518f28d-a8f3-4ecf-adc1-9581c51906a0.40659e4561f97ed603a4d670539c97ce.jpeg?odnHeight=576&odnWidth=576&odnBg=FFFFFF','["2-3Y","3-4Y","4-5Y","5-6Y","6-7Y"]',4.7,189,'Zara Kids','SH-0056'),
 ('Boys Graphic Hoodie - Blue','Cosy brushed fleece hoodie with fun space graphic.',1099,1799,'kids','tops','https://media.very.co.uk/i/very/WG2EB_SQ1_0000000020_BLUE_MDf?$pdp_300x400_x2$&fmt=jpg','["3-4Y","4-5Y","5-6Y","6-7Y","7-8Y","8-9Y","9-10Y"]',4.5,156,'H&M Kids','SH-0057'),
 ('Unisex Puffer Vest - Red','Lightweight puffer vest in bold red.',1299,1999,'kids','jackets','https://tse4.mm.bing.net/th/id/OIP.FoiYqRb8u0QesS1cAQp2pgHaJ4?pid=Api&P=0&h=180','["2-3Y","3-4Y","4-5Y","5-6Y","6-7Y","7-8Y"]',4.4,98,'Next','SH-0058'),
@@ -300,9 +287,9 @@ INSERT INTO products (name, description, price, original_price, category, subcat
 -- SAMPLE COUPONS
 -- =============================================
 
-INSERT OR IGNORE INTO coupons (code, description, discount_type, discount_value, min_order_value, max_discount, usage_limit, valid_from, valid_until) VALUES
+INSERT IGNORE INTO coupons (code, description, discount_type, discount_value, min_order_value, max_discount, usage_limit, valid_from, valid_until) VALUES
 ('WELCOME10','Welcome offer - 10% off your first order','percent',10.00,500.00,300.00,1000,'2025-01-01','2026-12-31'),
-('FLAT200','Flat ₹200 off on orders above ₹1500','flat',200.00,1500.00,NULL,500,'2025-01-01','2026-06-30'),
+('FLAT200','Flat Rs.200 off on orders above Rs.1500','flat',200.00,1500.00,NULL,500,'2025-01-01','2026-06-30'),
 ('STYLE25','25% off sitewide - limited time','percent',25.00,1000.00,500.00,200,'2025-01-01','2026-06-30'),
 ('KIDSFEST','15% off all kids products','percent',15.00,499.00,200.00,300,'2025-01-01','2026-07-31'),
 ('FREESHIP','Free shipping on all orders','flat',99.00,0.00,99.00,9999,'2025-01-01','2026-12-31');
@@ -312,9 +299,9 @@ INSERT OR IGNORE INTO coupons (code, description, discount_type, discount_value,
 -- SAMPLE BANNERS
 -- =============================================
 
-INSERT OR IGNORE INTO banners (title, subtitle, image_url, link_url, position, display_order) VALUES
+INSERT IGNORE INTO banners (title, subtitle, image_url, link_url, position, display_order) VALUES
 ('New Season Arrivals','Discover the latest styles for every occasion','https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=1200','/women','hero',1),
-('Men''s Edit','Sharp looks for every occasion','https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?w=1200','/men','hero',2),
+('Mens Edit','Sharp looks for every occasion','https://images.unsplash.com/photo-1490578474895-699cd4e2cf59?w=1200','/men','hero',2),
 ('Kids Collection','Fun, comfy styles for little explorers','https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?w=1200','/kids','hero',3),
 ('Handbag Heaven','Up to 40% off premium bags','https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=600','/women/bags','promo',1),
 ('Shoe Season','Step into the new season','https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600','/women/footwear','promo',2);
@@ -324,7 +311,7 @@ INSERT OR IGNORE INTO banners (title, subtitle, image_url, link_url, position, d
 -- VIEWS
 -- =============================================
 
-CREATE VIEW IF NOT EXISTS vw_products_with_discount AS
+CREATE OR REPLACE VIEW vw_products_with_discount AS
 SELECT id, name, category, subcategory, brand,
        price, original_price,
        CASE
@@ -335,7 +322,7 @@ SELECT id, name, category, subcategory, brand,
        rating, reviews_count, in_stock, image_url
 FROM products;
 
-CREATE VIEW IF NOT EXISTS vw_cart_details AS
+CREATE OR REPLACE VIEW vw_cart_details AS
 SELECT c.id AS cart_id, c.user_id, c.product_id, c.quantity, c.size,
        p.name AS product_name, p.brand, p.image_url,
        p.price AS unit_price,
@@ -343,7 +330,7 @@ SELECT c.id AS cart_id, c.user_id, c.product_id, c.quantity, c.size,
 FROM cart c
 JOIN products p ON c.product_id = p.id;
 
-CREATE VIEW IF NOT EXISTS vw_order_summary AS
+CREATE OR REPLACE VIEW vw_order_summary AS
 SELECT o.id AS order_id, o.order_number,
        u.name AS customer_name, u.email,
        o.status, o.total, o.payment_method, o.payment_status,

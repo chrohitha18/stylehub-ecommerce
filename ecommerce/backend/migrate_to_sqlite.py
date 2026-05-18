@@ -23,6 +23,8 @@ def migrate():
     sql = re.sub(r'JSON', 'TEXT', sql)
     sql = re.sub(r'UNIQUE KEY \w+ \(([^)]+)\)', r'UNIQUE(\1)', sql)
     sql = re.sub(r'KEY \w+ \(([^)]+)\)', '', sql)
+    sql = re.sub(r'INSERT IGNORE', 'INSERT OR IGNORE', sql)
+    sql = re.sub(r'CREATE OR REPLACE VIEW', 'CREATE VIEW', sql)
 
     conn = sqlite3.connect(db_path)
     cursor = conn.cursor()
