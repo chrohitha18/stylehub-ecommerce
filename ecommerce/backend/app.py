@@ -18,6 +18,15 @@ from migrate_to_sqlite import migrate
 
 app = Flask(__name__)
 
+# Initialize database on startup/import if it doesn't exist
+db_path = Path(__file__).resolve().parent / 'stylehub.db'
+if not db_path.exists():
+    print('\nInitializing SQLite database...')
+    try:
+        migrate()
+    except Exception as e:
+        print(f"Error during automatic migration: {e}")
+
 # Configuration
 app.config['JWT_SECRET_KEY'] = os.getenv('JWT_SECRET_KEY', 'stylehub-secret-key-change-in-prod')
 app.config['JWT_ACCESS_TOKEN_EXPIRES'] = False  # No expiry for simplicity
@@ -64,11 +73,6 @@ def server_error(e):
     return jsonify({'error': 'Internal server error'}), 500
 
 if __name__ == '__main__':
-    db_path = Path(__file__).resolve().parent / 'stylehub.db'
-    if not db_path.exists():
-        print('\nInitializing SQLite database...')
-        migrate()
-
     port = int(os.getenv('PORT', 5000))
     debug = os.getenv('FLASK_DEBUG', 'True') == 'True'
     print(f"\nStyleHub API running on http://localhost:{port}")
